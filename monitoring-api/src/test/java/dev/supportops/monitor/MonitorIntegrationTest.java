@@ -6,6 +6,7 @@ import dev.supportops.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="ops.jwt.secret=synthetic-test-signing-secret-only-not-live-123456")
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 class MonitorIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JwtEncoder encoder;

@@ -37,6 +37,7 @@ jobs:
           cd ..
           for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
           BROWSER_SCREENSHOT=demo.png python tests/browser_smoke.py
+          cp demo.png web/dist/demo.png
       - uses: actions/upload-artifact@v4
         with: {name: browser-demo, path: demo.png}
       - uses: actions/upload-pages-artifact@v3
