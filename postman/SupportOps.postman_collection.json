@@ -1,0 +1,127 @@
+{
+  "info": {
+    "name": "SupportOps local API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Login as analyst",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"analyst\", \"password\": \"{{password}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read incidents",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/incidents",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Simulate timeout",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/monitor/scenario",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"scenario\": \"TRANSACTION_TIMEOUT\"}"
+        }
+      }
+    },
+    {
+      "name": "Report incident",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/incidents",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Synthetic timeout\", \"service\": \"transaction-processor\", \"severity\": \"P1\", \"description\": \"Fictional incident\"}"
+        }
+      }
+    },
+    {
+      "name": "Recover service",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/monitor/scenario",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"scenario\": \"RECOVERED\"}"
+        }
+      }
+    }
+  ]
+}

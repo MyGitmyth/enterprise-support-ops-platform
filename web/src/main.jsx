@@ -1,0 +1,76 @@
+import React,{useState,useEffect,useCallback} from "react";
+import {createRoot} from "react-dom/client";
+import {api,DEMO} from "./api";
+import {NEXT} from "./demo";
+import "./style.css";
+
+const nice=s=>String(s||"").replaceAll("_"," ").toLowerCase().replace(/\b\w/g,s=>s.toUpperCase());
+const shortId=id=>id.startsWith("OPS-")?id:id.slice(0,8).toUpperCase();
+const time=t=>new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const serviceLabel=s=>({"incident-api":"Incident API","identity":"Identity","transaction-processor":"Transaction processor","redis-cache":"Redis cache"}[s]||s);
+function Pill({value}){return <span className={"pill "+value.toLowerCase().replaceAll("_","-")}><i/>{nice(value)}</span>}
+function Icon({glyph}) {return <span className="nav-icon" aria-hidden="true">{glyph}</span>}
+function Login({onLogin,error,busy}) {
+ const [username,S]=useState("analyst"),[password,P]=useState("");
+ return <main className="login-shell"><div className="login-card"><div className="brand"><span className="brand-mark">S</span><span>SupportOps</span></div><h1>Operations console</h1><p>Sign in with a locally configured account.</p>
+ <form onSubmit={e=>{e.preventDefault();onLogin(username,password);}}><label>Username<input value={username} onChange={e=>S(e.target.value)} required autoComplete="username"/></label><label>Password<input type="password" value={password} onChange={e=>P(e.target.value)} required autoComplete="current-password"/></label>{error&&<p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form><p className="note">Local reference implementation · fictional data</p></div></main>
+}
+function App(){
+ const [user,setUser]=useState(DEMO?{username:"analyst",role:"ANALYST"}:null);
+ const [page,setPage]=useState("overview"),[rows,setRows]=useState([]),[summary,setSummary]=useState({active:0,critical:0,resolved:0}),[monitor,setMonitor]=useState(null),[users,setUsers]=useState([]);
+ const [error,setError]=useState(""),[busy,setBusy]=useState(false),[filter,setFilter]=useState("ALL"),[detail,setDetail]=useState(null),[audit,setAudit]=useState([]),[modal,setModal]=useState(false),[draft,setDraft]=useState({title:"",service:"transaction-processor",severity:"P2",description:""}),[note,setNote]=useState(""),[next,setNext]=useState("");
+ const [newUser,setNewUser]=useState({username:"",password:"",role:"VIEWER"}),[toast,setToast]=useState("");
+ const editable=user&&user.role!=="VIEWER";
+ const refresh=useCallback(async()=>{
+   const [a,b,c]=await Promise.all([api.list(),api.summary(),api.monitor()]);
+   setRows(a);setSummary(b);setMonitor(c);
+ },[]);
+ async function run(task){setBusy(true);setError("");setToast("");try{await task();}catch(e){setError(e.message||String(e));}finally{setBusy(false);}}
+ useEffect(()=>{if(user){run(refresh);}},[user,refresh]);
+ useEffect(()=>{if(page==="access"&&user?.role==="ADMIN"){run(async()=>setUsers(await api.users()));}},[page,user]);
+ async function login(u,p){await run(async()=>{setUser(await api.login(u,p));setPage("overview");setDetail(null);setModal(false);});}
+ async function select(row){await run(async()=>{setAudit(await api.audit(row.id));setDetail(row);setNext(NEXT[row.status]?.[0]||"");setNote("");});}
+ async function scenario(s){await run(async()=>{setMonitor(await api.scenario(s));setToast(s==="TRANSACTION_TIMEOUT"?"Synthetic transaction timeout activated.":s==="RECOVERED"?"Synthetic service recovery recorded.":"Baseline restored.");});}
+ function create(fault=false){setDraft({title:fault?"Transaction processor timeout":"",service:"transaction-processor",severity:fault?"P1":"P2",description:fault?"Synthetic TX-10481 failed and TX-10482 is retrying. Investigate the fictional downstream dependency.":""});setModal(true);}
+ async function submit(e){e.preventDefault();await run(async()=>{const r=await api.create(draft);setModal(false);await refresh();setAudit(await api.audit(r.id));setDetail(r);setNext(NEXT[r.status][0]);setToast("Incident created.");});}
+ async function transition(e){e.preventDefault();await run(async()=>{let r=await api.transition(detail.id,{status:next,version:detail.version,note});setDetail(r);setAudit(await api.audit(r.id));setNext(NEXT[r.status]?.[0]||"");setNote("");await refresh();setToast("Incident updated and audit event recorded.");});}
+ if(!user)return <Login onLogin={login} error={error} busy={busy}/>;
+ const snapshot=monitor?.snapshot;const bad=snapshot?.services.filter(s=>s.status==="DEGRADED").length||0;
+ const displayed=rows.filter(r=>filter==="ALL"||r.status===filter||r.severity===filter);
+ const headings={overview:"Operations overview",incidents:"Incident queue",access:"User management"};
+ const comment=DEMO?"Browser simulation • no Java server or external data is connected":"Local backend • Java APIs, configured database and cache";
+ return <div className="shell">
+  <aside className="sidebar"><div className="brand"><span className="brand-mark">S</span><div>SupportOps<small>Reliability lab</small></div></div><nav aria-label="Main navigation">
+   {[[ "overview","▦","Overview"],["incidents","▤","Incidents"],["access","♙","Users"]].map(([key,g,label])=><button key={key} className={page===key?"nav active":"nav"} disabled={key==="access"&&user.role!=="ADMIN"} onClick={()=>{setPage(key);setDetail(null)}}><Icon glyph={g}/>{label}</button>)}
+   </nav><div className="side-footer"><span className="mode-dot"></span>{DEMO?"Browser simulation":"Local API mode"}<small>Fictional environment</small></div>
+  </aside>
+  <main className="content"><header className="topbar"><div><div className="eyebrow">SUPPORT WORKSPACE / {nice(page)}</div><h1>{headings[page]}</h1><p>{comment}</p></div><div className="top-actions">
+   {DEMO?<label className="role-select">Preview role<select aria-label="Preview role" value={user.username} onChange={e=>login(e.target.value,"")}><option value="analyst">Analyst</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select></label>:<button className="secondary" onClick={()=>{api.logout();setUser(null);setRows([]);setDetail(null)}}>Sign out</button>}
+   <div className="avatar" title={user.username}>{user.username[0].toUpperCase()}</div></div></header>
+  {error&&<div className="error banner" role="alert">{error}<button onClick={()=>setError("")} aria-label="Dismiss error">×</button></div>}
+  {toast&&<div className="success banner" role="status">{toast}<button onClick={()=>setToast("")} aria-label="Dismiss message">×</button></div>}
+  {page==="overview"&&<>
+   <section className="scenario"><div><span className="section-kicker">FAULT LAB</span><h2>{bad?"Transaction processor degraded":"Systems operating normally"}</h2><p>{bad?"Injected downstream timeouts are visible in the synthetic transaction log.":snapshot?.scenario==="RECOVERED"?"Synthetic recovery recorded. Review the incident and close the loop.":"Simulate a dependency timeout, investigate failed transactions and track the incident through recovery."}</p></div><div className="scenario-buttons">
+     <button disabled={!editable||busy||bad>0} className="primary" onClick={()=>scenario("TRANSACTION_TIMEOUT")}>Simulate timeout</button><button disabled={!editable||busy||!bad} className="secondary" onClick={()=>scenario("RECOVERED")}>Recover service</button>
+   </div></section>
+   <section className="kpis" aria-label="Operations metrics">
+    {[["Active incidents",summary.active,"tracked records","blue"],["Critical incidents",summary.critical,"active P1","red"],["Degraded services",bad,`of ${snapshot?.services.length||0} simulated services`,"amber"],["Resolved incidents",summary.resolved,"resolved or closed","green"]].map(([label,v,sub,color])=><article className="kpi" key={label}><span className={"metric-dot "+color}></span><p>{label}</p><strong>{v}</strong><small>{sub}</small></article>)}
+   </section>
+   <section className="panel"><div className="panel-title"><div><h2>Service health</h2><p>Simulated latency and error rates · not live telemetry</p></div><button className="secondary mini" disabled={busy} onClick={()=>run(refresh)}>Refresh</button></div>
+     <div className="table-wrap"><table><thead><tr><th>Service</th><th>Status</th><th>Latency</th><th>Error rate</th><th>Health</th></tr></thead><tbody>{snapshot?.services.map(s=><tr key={s.name}><td><strong>{serviceLabel(s.name)}</strong><small>{s.name}</small></td><td><Pill value={s.status}/></td><td>{s.latencyMs} ms</td><td>{s.errorRate.toFixed(1)}%</td><td><div className="meter" aria-label={s.status}><i style={{width:s.status==="DEGRADED"?"38%":"100%",background:s.status==="DEGRADED"?"#ef9f37":"#2ca77c"}}/></div></td></tr>)}</tbody></table></div>
+   </section>
+   <div className="two-col"><section className="panel"><div className="panel-title"><div><h2>Transaction activity</h2><p>Fictional examples from the selected scenario</p></div>{bad>0&&<button className="primary mini" disabled={!editable||busy} onClick={()=>create(true)}>Report incident</button>}</div>
+    <div className="table-wrap"><table><thead><tr><th>Reference</th><th>Result</th><th>Duration</th></tr></thead><tbody>{snapshot?.transactions.map(t=><tr key={t.id}><td><strong>{t.id}</strong><small>{t.detail}</small></td><td><Pill value={t.status}/></td><td>{t.durationMs} ms</td></tr>)}</tbody></table></div>
+   </section><section className="panel"><div className="panel-title"><div><h2>Scenario log</h2><p>Fault injection and recovery events</p></div></div><div className="event-list">{monitor?.events.length?monitor.events.map((e,i)=><div className="event" key={i}><span className="event-dot"></span><div><strong>{nice(e.scenario)}</strong><p>{e.detail}</p><small>{time(e.timestamp)} · {e.actor}</small></div></div>):<p className="empty">No scenario events. Start by simulating a timeout.</p>}</div></section></div>
+  </>}
+  {page==="incidents"&&<section className="panel"><div className="panel-title"><div><h2>Incident records</h2><p>State, severity, ownership and audit history</p></div><button className="primary" disabled={!editable||busy} onClick={()=>create()}>+ New incident</button></div><div className="filters"><label>Filter<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All incidents</option>{["OPEN","INVESTIGATING","RESOLVED","CLOSED","P1","P2","P3","P4"].map(v=><option key={v}>{v}</option>)}</select></label><span>{displayed.length} records</span></div>
+  <div className="table-wrap"><table><thead><tr><th>Incident</th><th>Priority</th><th>Service</th><th>Status</th><th>Owner</th><th></th></tr></thead><tbody>{displayed.map(r=><tr key={r.id}><td><strong>{r.title}</strong><small>#{shortId(r.id)}</small></td><td><Pill value={r.severity}/></td><td>{serviceLabel(r.service)}</td><td><Pill value={r.status}/></td><td>{r.owner}</td><td><button className="link-btn" onClick={()=>select(r)}>View</button></td></tr>)}</tbody></table>{!displayed.length&&<p className="empty">No matching incidents. Create one from the incident queue or fault lab.</p>}</div></section>}
+  {page==="access"&&user.role==="ADMIN"&&<div className="two-col"><section className="panel"><div className="panel-title"><div><h2>Accounts</h2><p>Users and assigned roles</p></div></div><div className="table-wrap"><table><thead><tr><th>Username</th><th>Role</th></tr></thead><tbody>{users.map(u=><tr key={u.username}><td>{u.username}</td><td><Pill value={u.role}/></td></tr>)}</tbody></table></div></section><section className="panel"><div className="panel-title"><h2>Create account</h2></div><form className="panel-form" onSubmit={e=>{e.preventDefault();run(async()=>{await api.createUser(newUser);setUsers(await api.users());setNewUser({username:"",password:"",role:"VIEWER"});setToast("Account created.");});}}><label>Username<input required minLength="3" maxLength="64" value={newUser.username} onChange={e=>setNewUser({...newUser,username:e.target.value})}/></label><label>{DEMO?"Fictional password (discarded)":"Password"}<input type="password" minLength="12" maxLength="72" required value={newUser.password} autoComplete="new-password" onChange={e=>setNewUser({...newUser,password:e.target.value})}/></label><label>Role<select value={newUser.role} onChange={e=>setNewUser({...newUser,role:e.target.value})}><option>VIEWER</option><option>ANALYST</option></select></label><button className="primary" disabled={busy}>Create user</button></form></section></div>}
+  <footer>Independent portfolio project · Synthetic data only · MIT</footer></main>
+  {modal&&<div className="overlay" onClick={()=>setModal(false)}><section className="dialog" aria-modal="true" role="dialog" aria-label="Create incident" onClick={e=>e.stopPropagation()}><div className="dialog-header"><h2>Create incident</h2><button className="close" onClick={()=>setModal(false)} aria-label="Close">×</button></div><form onSubmit={submit}><label>Title<input required maxLength="160" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><div className="form-row"><label>Service<select value={draft.service} onChange={e=>setDraft({...draft,service:e.target.value})}>{["incident-api","identity","transaction-processor","redis-cache"].map(s=><option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label><label>Severity<select value={draft.severity} onChange={e=>setDraft({...draft,severity:e.target.value})}>{["P1","P2","P3","P4"].map(s=><option key={s}>{s}</option>)}</select></label></div><label>Description<textarea required maxLength="2000" rows="4" value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>{error&&<p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy}>Create incident</button></form></section></div>}
+  {detail&&<div className="overlay" onClick={()=>setDetail(null)}><section className="drawer" role="dialog" aria-modal="true" aria-label="Incident detail" onClick={e=>e.stopPropagation()}><div className="dialog-header"><span className="eyebrow">#{shortId(detail.id)} · v{detail.version}</span><button className="close" onClick={()=>setDetail(null)} aria-label="Close incident">×</button></div><h2>{detail.title}</h2><div className="pill-row"><Pill value={detail.severity}/><Pill value={detail.status}/></div><p>{detail.description}</p><p className="note">{serviceLabel(detail.service)} · Owner: {detail.owner}</p>
+  {editable&&NEXT[detail.status]?.length>0&&<form className="transition-form" onSubmit={transition}><h3>Update status</h3><label>Next state<select value={next} onChange={e=>setNext(e.target.value)}>{NEXT[detail.status].map(n=><option value={n} key={n}>{nice(n)}</option>)}</select></label><label>Resolution or investigation note<textarea required maxLength="1000" rows="3" value={note} onChange={e=>setNote(e.target.value)} /></label>{error&&<p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy}>Update incident</button></form>}
+  <h3>Audit trail</h3><div className="event-list">{audit.map((a,i)=><div className="event" key={i}><span className="event-dot"></span><div><strong>{nice(a.action)}</strong><p>{a.note}</p><small>{time(a.occurredAt)} · {a.actor}</small></div></div>)}</div></section></div>}
+ </div>
+}
+createRoot(document.getElementById("root")).render(<App/>);

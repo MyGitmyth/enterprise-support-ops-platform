@@ -1,0 +1,29 @@
+{
+  "input_rows": 8,
+  "duplicate_ids": 1,
+  "rejected_rows": 2,
+  "accepted_rows": 5,
+  "services": [
+    {
+      "service": "identity",
+      "transactions": 1,
+      "failed": 0,
+      "retrying": 0,
+      "p95_ms": 48.0
+    },
+    {
+      "service": "incident-api",
+      "transactions": 1,
+      "failed": 0,
+      "retrying": 0,
+      "p95_ms": 36.0
+    },
+    {
+      "service": "transaction-processor",
+      "transactions": 3,
+      "failed": 1,
+      "retrying": 1,
+      "p95_ms": 2039.0
+    }
+  ]
+}

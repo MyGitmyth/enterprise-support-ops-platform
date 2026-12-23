@@ -1,0 +1,89 @@
+name: SupportOps verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21', cache: maven}
+      - run: mvn -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: java-test-reports
+          path: '**/target/surefire-reports/*.xml'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executable-java-services
+          path: |
+            incident-api/target/incident-api-0.1.0.jar
+            monitoring-api/target/monitoring-api-0.1.0.jar
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: cd web && npm install --no-audit --no-fund && npm test && npm run build && npm run build:demo
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          cd web
+          npm run preview -- --port 4173 --strictPort > /tmp/supportops-web.log 2>&1 &
+          cd ..
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
+          BROWSER_SCREENSHOT=demo.png python tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        with: {name: browser-demo, path: demo.png}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web/dist}
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python scripts/init_env.py
+      - run: docker compose config -q && docker compose up --detach --build
+      - run: python tests/compose_smoke.py
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: BASE_URL=http://127.0.0.1:8080 LIVE_BACKEND=1 BROWSER_SCREENSHOT=live-demo.png python tests/browser_smoke.py
+      - if: failure()
+        run: docker compose logs --tail=80
+      - uses: actions/upload-artifact@v4
+        with:
+          name: measured-compose-integration
+          path: |
+            integration-results.json
+            live-demo.png
+      - if: always()
+        run: docker compose down -v
+  analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install pandas numpy
+      - run: cd analytics && python -m unittest -v && python report.py --output measured-results.json
+      - uses: actions/upload-artifact@v4
+        with: {name: analytics-report, path: analytics/measured-results.json}
+  deploy:
+    needs: [java, frontend, compose, analytics]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy static simulation
+        id: deployment
+        uses: actions/deploy-pages@v4

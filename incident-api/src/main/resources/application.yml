@@ -1,0 +1,33 @@
+server:
+  port: 8081
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  datasource:
+    url: ${OPS_DB_URL:jdbc:h2:mem:supportops;MODE=MySQL;DB_CLOSE_DELAY=-1}
+    username: ${OPS_DB_USER:sa}
+    password: ${OPS_DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+  cache:
+    type: ${OPS_CACHE_TYPE:simple}
+    cache-names: summary
+    redis:
+      time-to-live: 60s
+  data:
+    redis:
+      host: ${OPS_REDIS_HOST:localhost}
+      port: ${OPS_REDIS_PORT:6379}
+      timeout: 2s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+ops:
+  jwt:
+    secret: ${OPS_JWT_SECRET}
+  demo:
+    password: ${OPS_DEMO_PASSWORD}

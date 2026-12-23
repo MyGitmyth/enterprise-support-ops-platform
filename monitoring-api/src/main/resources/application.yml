@@ -1,0 +1,13 @@
+server:
+  port: 8082
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+ops:
+  jwt:
+    secret: ${OPS_JWT_SECRET}

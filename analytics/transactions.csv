@@ -1,0 +1,9 @@
+id,service,status,duration_ms
+TX-10481,transaction-processor,FAILED,2100
+TX-10482,transaction-processor,RETRYING,1490
+TX-10483,identity,SUCCESS,48
+TX-10484,transaction-processor,SUCCESS,91
+TX-10484,transaction-processor,SUCCESS,91
+TX-10485,identity,SUCCESS,-5
+TX-10486,identity,UNKNOWN,20
+TX-10487,incident-api,SUCCESS,36

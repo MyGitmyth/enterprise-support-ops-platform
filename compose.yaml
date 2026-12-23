@@ -1,0 +1,47 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: supportops
+      MYSQL_USER: supportops
+      MYSQL_PASSWORD: ${OPS_DB_PASSWORD:?Run python scripts/init_env.py}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run python scripts/init_env.py}
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      retries: 20
+  incident-api:
+    build:
+      context: .
+      args: {SERVICE: incident-api}
+    environment:
+      OPS_DB_URL: jdbc:mysql://mysql:3306/supportops?connectionTimeZone=UTC
+      OPS_DB_USER: supportops
+      OPS_DB_PASSWORD: ${OPS_DB_PASSWORD:?Run python scripts/init_env.py}
+      OPS_CACHE_TYPE: redis
+      OPS_REDIS_HOST: redis
+      OPS_JWT_SECRET: ${OPS_JWT_SECRET:?Run python scripts/init_env.py}
+      OPS_DEMO_PASSWORD: ${OPS_DEMO_PASSWORD:?Run python scripts/init_env.py}
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  monitoring-api:
+    build:
+      context: .
+      args: {SERVICE: monitoring-api}
+    environment:
+      OPS_JWT_SECRET: ${OPS_JWT_SECRET:?Run python scripts/init_env.py}
+  web:
+    build: ./web
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [incident-api, monitoring-api]
+volumes:
+  mysql-data:
