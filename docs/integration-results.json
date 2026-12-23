@@ -1,0 +1,14 @@
+{
+  "mode": "local Docker smoke, synthetic incident/transaction workload; no employer or production data",
+  "mysql_persistence_after_restart": true,
+  "redis_cache_materialized_and_evicted": true,
+  "real_jwt_cross_service": true,
+  "viewer_write_denied": true,
+  "invalid_and_stale_transitions_rejected": true,
+  "audit_events": 3,
+  "recovered": true,
+  "requests": 50,
+  "concurrency": 8,
+  "p50_ms": 23.573,
+  "p95_ms": 331.864
+}

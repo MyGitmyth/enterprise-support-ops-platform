@@ -6,6 +6,12 @@ An independent Java 21 / Spring Boot and React portfolio project for enterprise 
 
 **[Open the interactive browser lab](https://mygitmyth.github.io/enterprise-support-ops-platform/)** (available after successful Pages deployment). The hosted build uses deterministic in-memory JavaScript, not a hosted Java server or real authentication. The Docker mode connects the same React interface to real Spring Boot services, MySQL and Redis.
 
+## Running console (actual Java backend)
+
+![SupportOps React console exercising a synthetic timeout against the real Java services in Docker](docs/live-demo.png)
+
+Captured during the [Docker integration run](https://github.com/MyGitmyth/enterprise-support-ops-platform/actions/runs/51320649930), using actual Spring Boot APIs, MySQL and Redis. The transaction latency and service-health numbers displayed in the console are simulated; the separate [measured smoke-test results](docs/integration-results.json) record the observed 50 concurrent summary reads at concurrency 8. The historical CI run's Compose job passed; its Java metrics test required a subsequent test-configuration correction.
+
 ## Architecture
 
 ```mermaid
